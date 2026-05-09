@@ -1,13 +1,19 @@
 # selfclaude — AI Computer in a Box
 
-A single Docker image that turns any Mac into a self-hosted AI personal computer.
-Open `localhost:8080`, paste your Anthropic API key, add any website as a "WebApp",
-teach the agent skills by demonstration, and drive the same container from external
-Claude Code via MCP.
+> **One `docker run`, and you have a self-hosted AI computer.** Inside the container:
+> Chromium streamed to your browser, a Bytebot-style agent that can see, click, type
+> and scroll, and a teach mode that records your demos as adaptive skills. Powered by
+> your Claude Pro/Max subscription — no API key, no host install, no cloud agent
+> watching your real screen. Bonus: your local Claude Code can also drive the same
+> container over MCP.
 
-> **Status: v1.0 — milestone complete.** Phases 1–5 done: Docker base + Xvfb, Chrome
-> streaming via noVNC, Teach + Replay (SQLite-persisted), Anthropic chat agent with
-> tool use, and Streamable HTTP MCP server on `:8090`. One image, one `docker run`,
+A single Docker image that turns any Mac into a self-hosted AI personal computer.
+Open `localhost:8080`, add any website as a "WebApp", teach the agent skills by
+demonstration, and drive the same container from external Claude Code via MCP.
+
+> **Status: v1.0 — milestone complete.** Docker base + Xvfb, Chrome streaming via
+> noVNC, Teach + Replay (SQLite-persisted), Anthropic chat agent with computer-use
+> tools, and a Streamable HTTP MCP server on `:8090`. One image, one `docker run`,
 > end-to-end demo.
 
 ## Quickstart (5 steps)
