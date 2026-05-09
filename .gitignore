@@ -1,0 +1,18 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+.env
+.env.*
+*.log
+/tmp/
+
+# Runtime SQLite state (real DB lives in container /data; only stray local
+# copies if anyone runs the server outside Docker)
+skills.db
+skills.db-*
+*.sqlite
+*.sqlite-*
+
+# Host credentials (never committed — mounted into container at runtime)
+.selfclaude-creds.json
+.claude-creds.json

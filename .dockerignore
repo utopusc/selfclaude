@@ -1,0 +1,11 @@
+.git
+.planning
+node_modules
+npm-debug.log
+.DS_Store
+.env
+.env.*
+*.log
+/tmp
+PLAN.md
+README.md

@@ -1,0 +1,21 @@
+{
+  "name": "selfclaude",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Single-image AI personal computer — Phase 1 skeleton",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "smoke": "node -e \"import('http').then(({default:h})=>{const r=h.request({host:'localhost',port:8080,path:'/health',method:'GET'},res=>{let b='';res.on('data',c=>b+=c);res.on('end',()=>{if(res.statusCode!==200)process.exit(1);if(!b.includes('\\\"status\\\"'))process.exit(2);console.log('health OK',b)})});r.on('error',e=>{console.error(e);process.exit(3)});r.end();})\""
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.1",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "better-sqlite3": "^11.10.0",
+    "ws": "^8.18.0"
+  }
+}

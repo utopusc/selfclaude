@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>selfclaude</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="data:," />
+  <!-- icons.js, app.js, novnc-client.js, agent-client.js are wired via <script type="module"> -->
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- ========================================================
+         HEADER (UI-SPEC §6.1 AppHeader)
+         brand + spacer + api-key group + vdivider + Add WebApp
+         ======================================================== -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-dot" data-state="online" aria-label="server status: online"></span>
+        <span class="brand-name">selfclaude</span>
+      </div>
+
+      <div class="header-spacer"></div>
+
+      <span class="auth-pill" id="auth-pill" data-mode="loading" aria-label="Authentication status">
+        <span class="status-dot" data-state="loading" aria-hidden="true"></span>
+        <span class="auth-pill-label">Connecting…</span>
+      </span>
+
+      <span class="vdivider" aria-hidden="true"></span>
+
+      <button class="btn btn-primary" data-action="add-webapp">
+        <!-- icons.plus (inline for first-paint speed; same markup as ui/icons.js) -->
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+        Add WebApp
+      </button>
+    </header>
+
+    <!-- ========================================================
+         SIDEBAR (UI-SPEC §6.2 WebappListItem, §6.3 AddWebappRow,
+                  §6.4 SkillListItem)
+         ======================================================== -->
+    <aside class="app-sidebar">
+      <h2 class="sidebar-section-header">WEBAPPS</h2>
+      <ul class="webapp-list" id="webapp-list" role="list">
+        <!-- empty in Phase 2; Plan 02-03 hydrates from GET /api/webapps -->
+      </ul>
+      <p class="sidebar-empty" id="webapp-list-empty">No WebApps yet. Add one to start.</p>
+
+      <button class="webapp-item webapp-item--add" data-action="add-webapp" title="Add a new WebApp">
+        <!-- icons.plus -->
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+        <span>Add WebApp</span>
+      </button>
+
+      <h2 class="sidebar-section-header sidebar-section-header--skills" id="skills-header">SKILLS</h2>
+      <p class="sidebar-empty" id="skills-empty">No skills taught yet.</p>
+    </aside>
+
+    <!-- ========================================================
+         MAIN PANE (UI-SPEC §6.5 MainPane / CanvasFrame,
+                    §6.7 EmptyState, §6.8 StatusBadge,
+                    §6.9 TeachToggle, §6.12 ChatPanel)
+         ======================================================== -->
+    <main class="app-main">
+
+      <!-- Canvas frame — empty state on first paint -->
+      <div class="canvas-frame" id="canvas-frame" data-state="empty">
+        <!-- §6.7 EmptyState -->
+        <div class="empty-state" id="empty-state">
+          <!-- icons.globe (xl, 48px) -->
+          <svg class="icon icon-xl" viewBox="0 0 16 16" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>
+          <h2 class="empty-title">No WebApp selected</h2>
+          <p class="empty-body">Add a WebApp to start streaming a Chrome window into this pane.</p>
+          <button class="btn btn-primary btn-lg" data-action="add-webapp">
+            <!-- icons.plus -->
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+            Add WebApp
+          </button>
+          <p class="empty-tip">tip: try <code>gmail.com</code> or <code>news.ycombinator.com</code></p>
+        </div>
+        <!-- vnc-screen container is created on demand by Plan 02-03 -->
+      </div>
+
+      <!-- Toolbar — TeachToggle + StatusBadge + spacer + stream-meta -->
+      <div class="canvas-toolbar">
+        <button class="btn btn-secondary teach-toggle" id="teach-toggle"
+                data-state="idle" data-action="start-teach"
+                disabled
+                title="Select an active WebApp to record.">
+          <!-- icons.mic -->
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="4" height="7" rx="2"/><path d="M4 8a4 4 0 0 0 8 0M8 12v2"/></svg>
+          <span class="teach-label">Teach</span>
+        </button>
+
+        <div class="status-badge" id="canvas-status" data-state="idle" role="status" aria-live="polite">
+          <span class="status-dot" data-state="idle" aria-hidden="true"></span>
+          <span class="status-label">Idle</span>
+        </div>
+
+        <!-- Step-note input — visible only during teach mode. User can type
+             a free-text instruction at any moment (e.g. "type president name
+             here") and press Enter to attach it as a 'note' event in the
+             action_log. Smart replay reads these as adaptive guidance. -->
+        <input class="input input-mono teach-note" id="teach-note-input"
+               type="text" hidden
+               placeholder="Step note (Enter to add) — e.g. 'type the US president name here'"
+               autocomplete="off" spellcheck="false"
+               aria-label="Step note for smart replay">
+
+        <div class="header-spacer"></div>
+
+        <span class="stream-meta mono" id="stream-meta" hidden></span>
+      </div>
+
+      <!-- §6.12 ChatPanel — Phase 4: expanded by default, fully wired to /ws/agent -->
+      <section class="chat-panel" id="chat-panel" data-collapsed="false">
+        <header class="chat-header" role="button" tabindex="0"
+                data-action="toggle-collapse"
+                aria-expanded="true" aria-controls="chat-body">
+          <!-- icons.chevron-right (rotates to chevron-down via CSS when expanded) -->
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+          <span class="chat-title">Chat</span>
+          <div class="chat-status">
+            <span class="status-badge" id="chat-status-badge" data-state="idle" role="status" aria-live="polite">
+              <span class="status-dot" data-state="idle" aria-hidden="true"></span>
+              <span class="status-label">Idle</span>
+            </span>
+          </div>
+        </header>
+        <div id="chat-body" class="chat-body">
+          <ol class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+            <li class="chat-message chat-message--system" data-role="system">
+              <div class="chat-bubble" style="opacity:.7;font-size:12px;">
+                Paste your Anthropic API key in the header, then ask me to run a saved skill (try: "list my skills").
+              </div>
+            </li>
+          </ol>
+        </div>
+        <footer class="chat-footer">
+          <textarea class="chat-input" id="chat-input" rows="1"
+                    placeholder="Ask the agent…"
+                    aria-label="Message"></textarea>
+          <button class="btn btn-primary chat-send" id="chat-send" data-action="chat-send" aria-label="Send">
+            <!-- icons.send -->
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8l12-5-5 12-2-5z"/></svg>
+          </button>
+        </footer>
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- AddWebappModal — quick-pick presets + custom URL input. Replaces native prompt(). -->
+  <div class="modal-backdrop" id="add-webapp-modal" data-open="false" hidden>
+    <div class="modal modal--wide" role="dialog" aria-labelledby="add-webapp-title" aria-modal="true">
+      <header class="modal-header">
+        <h2 id="add-webapp-title" class="modal-title">Add WebApp</h2>
+        <button class="icon-btn" data-action="cancel-add-webapp" aria-label="Close">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <p class="modal-intro">Pick a preset or enter a custom URL. The container will spawn a Chrome window at 1280×720 and stream it back.</p>
+
+        <div class="preset-grid" id="webapp-presets">
+          <button class="preset-card" data-preset-url="https://gmail.com">
+            <span class="preset-icon" aria-hidden="true">✉</span>
+            <span class="preset-label">Gmail</span>
+            <span class="preset-host mono">gmail.com</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://docs.google.com/spreadsheets/u/0/create">
+            <span class="preset-icon" aria-hidden="true">▦</span>
+            <span class="preset-label">Google Sheets</span>
+            <span class="preset-host mono">sheets.google.com</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://docs.google.com/document/u/0/create">
+            <span class="preset-icon" aria-hidden="true">▤</span>
+            <span class="preset-label">Google Docs</span>
+            <span class="preset-host mono">docs.google.com</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://calendar.google.com">
+            <span class="preset-icon" aria-hidden="true">▣</span>
+            <span class="preset-label">Calendar</span>
+            <span class="preset-host mono">calendar.google.com</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://www.notion.so">
+            <span class="preset-icon" aria-hidden="true">◫</span>
+            <span class="preset-label">Notion</span>
+            <span class="preset-host mono">notion.so</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://github.com">
+            <span class="preset-icon" aria-hidden="true">⌥</span>
+            <span class="preset-label">GitHub</span>
+            <span class="preset-host mono">github.com</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://www.linkedin.com">
+            <span class="preset-icon" aria-hidden="true">▶</span>
+            <span class="preset-label">LinkedIn</span>
+            <span class="preset-host mono">linkedin.com</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://x.com">
+            <span class="preset-icon" aria-hidden="true">✕</span>
+            <span class="preset-label">X (Twitter)</span>
+            <span class="preset-host mono">x.com</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://news.ycombinator.com">
+            <span class="preset-icon" aria-hidden="true">Y</span>
+            <span class="preset-label">Hacker News</span>
+            <span class="preset-host mono">news.ycombinator.com</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://chatgpt.com">
+            <span class="preset-icon" aria-hidden="true">◐</span>
+            <span class="preset-label">ChatGPT</span>
+            <span class="preset-host mono">chatgpt.com</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://www.wikipedia.org">
+            <span class="preset-icon" aria-hidden="true">W</span>
+            <span class="preset-label">Wikipedia</span>
+            <span class="preset-host mono">wikipedia.org</span>
+          </button>
+          <button class="preset-card" data-preset-url="https://example.com">
+            <span class="preset-icon" aria-hidden="true">●</span>
+            <span class="preset-label">Example</span>
+            <span class="preset-host mono">example.com</span>
+          </button>
+        </div>
+
+        <div class="custom-url-section">
+          <label for="add-webapp-url" class="form-label">Or enter a custom URL</label>
+          <input id="add-webapp-url" class="input input-mono" type="url"
+                 placeholder="https://..." autocomplete="off" spellcheck="false">
+          <p class="form-error" id="add-webapp-error" hidden></p>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-ghost" data-action="cancel-add-webapp">Cancel</button>
+        <button class="btn btn-primary" id="add-webapp-confirm" data-action="confirm-add-webapp">Open WebApp</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- StepNoteModal — opens 100ms after every click during Teach mode. -->
+  <div class="modal-backdrop" id="step-note-modal" data-open="false" hidden>
+    <div class="modal" role="dialog" aria-labelledby="step-note-title" aria-modal="true">
+      <header class="modal-header">
+        <h2 id="step-note-title" class="modal-title">Step note</h2>
+        <button class="icon-btn" data-action="skip-step-note" aria-label="Skip">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <p class="modal-intro" id="step-note-intro">Click recorded at (0, 0). Describe what this step is for so the agent can adapt the skill.</p>
+        <div>
+          <label for="step-note-input-modal" class="form-label">What is this step for?</label>
+          <input id="step-note-input-modal" class="input" type="text"
+                 placeholder='e.g. "type the US president'"'"'s first name here"'
+                 autocomplete="off" spellcheck="false">
+          <p class="form-hint">Press <kbd>Enter</kbd> to save. <kbd>Esc</kbd> or Skip leaves the click un-annotated.</p>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-ghost" data-action="skip-step-note">Skip (no note)</button>
+        <button class="btn btn-primary" id="step-note-save" data-action="save-step-note">Save note</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- §6.10 SaveSkillModal — opened by app.js after Stop -->
+  <div class="modal-backdrop" id="save-skill-modal" data-open="false" hidden>
+    <div class="modal" role="dialog" aria-labelledby="save-skill-title" aria-modal="true">
+      <header class="modal-header">
+        <h2 id="save-skill-title" class="modal-title">Save skill</h2>
+        <button class="icon-btn" data-action="cancel-save-skill" aria-label="Close">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <p class="modal-intro" id="save-skill-intro">Captured 0 events over 0 seconds.</p>
+        <div>
+          <label for="skill-name-input" class="form-label">Skill name</label>
+          <input id="skill-name-input" class="input" type="text" placeholder="compose-mail"
+                 pattern="[a-z0-9\-]+" required autocomplete="off" spellcheck="false">
+          <p class="form-hint mono">lowercase letters, digits, hyphens only</p>
+          <p class="form-error" id="save-skill-error" hidden></p>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-ghost" data-action="cancel-save-skill">Cancel</button>
+        <button class="btn btn-primary" id="save-skill-confirm" data-action="confirm-save-skill" disabled>Save skill</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- §6.11 ConfirmDestructiveModal — delete-skill variant. Reused for any destructive action. -->
+  <div class="modal-backdrop" id="confirm-destructive-modal" data-open="false" hidden>
+    <div class="modal modal--danger" role="alertdialog" aria-labelledby="confirm-destructive-title" aria-modal="true">
+      <header class="modal-header">
+        <h2 id="confirm-destructive-title" class="modal-title">Delete skill?</h2>
+      </header>
+      <div class="modal-body">
+        <p id="confirm-destructive-body">This will permanently delete the skill. This cannot be undone.</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-ghost" data-action="cancel-destructive">Cancel</button>
+        <button class="btn btn-danger" id="confirm-destructive-button" data-action="confirm-destructive">Delete skill</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- §6.16 Toast stack — populated by Plan 02-03 -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <!-- app.js is the single entrypoint; it imports
+       /icons.js, /novnc-client.js, /teach-recorder.js, /agent-client.js as ES modules. -->
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

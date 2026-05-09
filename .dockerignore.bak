@@ -1,0 +1,12 @@
+.git
+.planning
+node_modules
+npm-debug.log
+.DS_Store
+.env
+.env.*
+*.log
+/tmp
+/tmp/selfclaude-internal
+PLAN.md
+README.md
